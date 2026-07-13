@@ -1,0 +1,50 @@
+# Cloud Build pipeline: build the container image and deploy to Cloud Run.
+# The backend URL is a RUNTIME env var (BACKEND_URL) set on the Cloud Run
+# service, so it can be changed later without rebuilding the image.
+#
+# Trigger manually:
+#   gcloud builds submit --config cloudbuild.yaml \
+#     --substitutions=_REGION=us-central1,_SERVICE=fraudshield-ui,_BACKEND_URL=https://your-backend
+substitutions:
+  _REGION: us-central1
+  _SERVICE: fraudshield-ui
+  _BACKEND_URL: "" # empty => UI runs in mock mode
+
+steps:
+  # Build the image
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -t
+      - $_REGION-docker.pkg.dev/$PROJECT_ID/apps/$_SERVICE:$SHORT_SHA
+      - -t
+      - $_REGION-docker.pkg.dev/$PROJECT_ID/apps/$_SERVICE:latest
+      - .
+
+  # Push both tags
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - --all-tags
+      - $_REGION-docker.pkg.dev/$PROJECT_ID/apps/$_SERVICE
+
+  # Deploy to Cloud Run (public, no auth). BACKEND_URL is a runtime env var.
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - $_SERVICE
+      - --image=$_REGION-docker.pkg.dev/$PROJECT_ID/apps/$_SERVICE:$SHORT_SHA
+      - --region=$_REGION
+      - --platform=managed
+      - --allow-unauthenticated
+      - --port=8080
+      - --set-env-vars=BACKEND_URL=$_BACKEND_URL
+
+images:
+  - $_REGION-docker.pkg.dev/$PROJECT_ID/apps/$_SERVICE:$SHORT_SHA
+  - $_REGION-docker.pkg.dev/$PROJECT_ID/apps/$_SERVICE:latest
+
+options:
+  logging: CLOUD_LOGGING_ONLY

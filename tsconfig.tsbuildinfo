@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/api.ts","./src/main.tsx","./src/types.ts","./src/utils.ts","./src/vite-env.d.ts","./src/components/bookingform.tsx","./src/components/paymentpage.tsx","./src/components/riskresult.tsx","./src/components/shipmentplaced.tsx"],"version":"5.9.3"}
